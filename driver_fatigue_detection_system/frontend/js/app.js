@@ -43,7 +43,7 @@ const RISK_MEDIUM = 45, RISK_HIGH = 70;
 const REAL_RANGES = {
   eye_aspect_ratio: [0.12, 0.32],   // lower = more closed = worse
   blink_rate: [6, 30],
-  mouth_ratio: [0.0, 0.22],         // real yawns are small ratios
+  mouth_ratio: [0.0, 0.60],         // real yawns are small ratios
   head_tilt: [2, 28],
   eye_closure_duration: [0.0, 1.2],
   face_direction: [2, 28],
@@ -677,43 +677,84 @@ const App = {
     cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
   },
   drawOverlay(f) {
-    // Subtle synthetic face-mesh overlay so the monitor reads as "tracking".
     const cv = this.els.overlay;
     if (cv.width !== this.els.cameraWrap.clientWidth) this.resizeOverlay();
     const ctx = cv.getContext("2d");
     const w = cv.width, h = cv.height;
     ctx.clearRect(0, 0, w, h);
-    const cx = w * 0.5, cy = h * 0.52;
-    const fw = Math.min(w, h) * 0.30, fh = fw * 1.28;
-    const jitter = () => (Math.random() - 0.5) * 1.4;
     const color = this.stateColor(this.els.stateChip.dataset.state);
 
-    ctx.strokeStyle = color + "66"; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.ellipse(cx, cy, fw, fh, 0, 0, Math.PI * 2); ctx.stroke();
+    if (f._landmarks && f._landmarks.length > 300) {
+      // Draw actual face mesh landmarks!
+      let minX = 1, maxX = 0, minY = 1, maxY = 0;
+      for (const pt of f._landmarks) {
+         if (pt.x < minX) minX = pt.x;
+         if (pt.x > maxX) maxX = pt.x;
+         if (pt.y < minY) minY = pt.y;
+         if (pt.y > maxY) maxY = pt.y;
+      }
+      const cx = ((minX + maxX) / 2) * w;
+      const cy = ((minY + maxY) / 2) * h;
+      const fw = ((maxX - minX) / 2) * w * 1.1;
+      const fh = ((maxY - minY) / 2) * h * 1.1;
 
-    const openY = f._eyeClosed ? 1.5 : 6;
-    const drawEye = (ex) => {
-      ctx.strokeStyle = f._eyeClosed ? "#ffb020cc" : color + "cc";
+      ctx.strokeStyle = color + "66"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(cx, cy, fw, fh, 0, 0, Math.PI * 2); ctx.stroke();
+
+      const drawEye = (x1, y1, x2, y2) => {
+         const ex = ((x1 + x2) / 2) * w;
+         const ey = ((y1 + y2) / 2) * h;
+         const ew = Math.abs(x2 - x1) / 2 * w * 1.5;
+         const openY = f._eyeClosed ? 1.5 : ew * 0.8;
+         ctx.strokeStyle = f._eyeClosed ? "#ffb020cc" : color + "cc";
+         ctx.beginPath(); ctx.ellipse(ex, ey, ew, openY, 0, 0, Math.PI * 2); ctx.stroke();
+      };
+      
+      const le = f._landmarks[33], le_in = f._landmarks[133];
+      const re = f._landmarks[263], re_in = f._landmarks[362];
+      if (le && le_in) drawEye(le.x, le.y, le_in.x, le_in.y);
+      if (re && re_in) drawEye(re_in.x, re_in.y, re.x, re.y);
+
+      const ml = f._landmarks[61], mr = f._landmarks[291];
+      if (ml && mr) {
+         const mx = ((ml.x + mr.x) / 2) * w;
+         const my = ((ml.y + mr.y) / 2) * h;
+         const mw = Math.abs(mr.x - ml.x) / 2 * w;
+         const mh = 3 + normalise("mouth_ratio", f.mouth_ratio) * 18;
+         ctx.strokeStyle = f._yawning ? "#ff4d4fcc" : color + "aa";
+         ctx.beginPath(); ctx.ellipse(mx, my, mw, mh, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else {
+      // Fallback synthetic mesh
+      const cx = w * 0.5, cy = h * 0.52;
+      const fw = Math.min(w, h) * 0.30, fh = fw * 1.28;
+      const jitter = () => (Math.random() - 0.5) * 1.4;
+
+      ctx.strokeStyle = color + "66"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(cx, cy, fw, fh, 0, 0, Math.PI * 2); ctx.stroke();
+
+      const openY = f._eyeClosed ? 1.5 : 6;
+      const drawEye = (ex) => {
+        ctx.strokeStyle = f._eyeClosed ? "#ffb020cc" : color + "cc";
+        ctx.beginPath();
+        ctx.ellipse(ex, cy - fh * 0.18, fw * 0.34, openY, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      };
+      drawEye(cx - fw * 0.42); drawEye(cx + fw * 0.42);
+
+      const mh = 3 + normalise("mouth_ratio", f.mouth_ratio) * 18;
+      ctx.strokeStyle = f._yawning ? "#ff4d4fcc" : color + "aa";
       ctx.beginPath();
-      ctx.ellipse(ex, cy - fh * 0.18, fw * 0.34, openY, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + fh * 0.45, fw * 0.36, mh, 0, 0, Math.PI * 2);
       ctx.stroke();
-    };
-    drawEye(cx - fw * 0.42); drawEye(cx + fw * 0.42);
 
-    // Mouth (opens with yawning)
-    const mh = 3 + normalise("mouth_ratio", f.mouth_ratio) * 18;
-    ctx.strokeStyle = f._yawning ? "#ff4d4fcc" : color + "aa";
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + fh * 0.45, fw * 0.36, mh, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Landmark dots
-    ctx.fillStyle = color + "aa";
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 34) * Math.PI * 2;
-      const x = cx + Math.cos(a) * fw + jitter();
-      const y = cy + Math.sin(a) * fh + jitter();
-      ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color + "aa";
+      for (let i = 0; i < 34; i++) {
+        const a = (i / 34) * Math.PI * 2;
+        const x = cx + Math.cos(a) * fw + jitter();
+        const y = cy + Math.sin(a) * fh + jitter();
+        ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+      }
     }
   },
 

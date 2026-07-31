@@ -181,7 +181,10 @@ def predict_frame(payload: FramePayload) -> dict:
         return {"status": "NO_FACE", "fatigue_score": 0.0, "accident_risk": "LOW",
                 "confidence": 0.0, "features": {}, "contributions": {}}
     clean = {k: features[k] for k in FEATURE_COLUMNS}
-    return _assess(clean)
+    res = _assess(clean)
+    if "_landmarks" in features:
+        res["features"]["_landmarks"] = [{"x": p.x, "y": p.y} for p in features["_landmarks"]]
+    return res
 
 
 # --- Static frontend (mounted last so API routes take precedence) --------
