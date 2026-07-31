@@ -1,4 +1,4 @@
-# An AI-Based Driver Fatigue Detection and Accident-Risk Prediction System Using Facial-Landmark Analytics and Machine Learning
+# Real-Time Driver Drowsiness Detection Using Eye Tracking and Machine Learning
 
 **Domain:** Transportation · Intelligent Transport Systems
 **Research areas:** Artificial Intelligence, Computer Vision, Driver Safety Analytics, Machine Learning
