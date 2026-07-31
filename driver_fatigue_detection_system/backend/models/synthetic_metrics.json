@@ -1,0 +1,80 @@
+{
+  "best_model": "SVM",
+  "classes": [
+    "ALERT",
+    "TIRED",
+    "DROWSY"
+  ],
+  "features": [
+    "eye_aspect_ratio",
+    "blink_rate",
+    "mouth_ratio",
+    "head_tilt",
+    "eye_closure_duration",
+    "face_direction"
+  ],
+  "n_samples": 4500,
+  "n_train": 3600,
+  "n_test": 900,
+  "comparison": [
+    {
+      "model": "RandomForest",
+      "accuracy": 0.7366666666666667,
+      "precision": 0.7357097464713359,
+      "recall": 0.7459568214021752,
+      "f1": 0.7384905440469755,
+      "cv_f1_mean": 0.7333917926641104,
+      "cv_f1_std": 0.01573337139327872,
+      "train_seconds": 6.53
+    },
+    {
+      "model": "SVM",
+      "accuracy": 0.7544444444444445,
+      "precision": 0.7543898656815123,
+      "recall": 0.7652966962066624,
+      "f1": 0.7540177514186491,
+      "cv_f1_mean": 0.7309533765465108,
+      "cv_f1_std": 0.017887512380894522,
+      "train_seconds": 17.05
+    },
+    {
+      "model": "LogisticRegression",
+      "accuracy": 0.7188888888888889,
+      "precision": 0.7179685770585452,
+      "recall": 0.7281854506698031,
+      "f1": 0.7204469592647874,
+      "cv_f1_mean": 0.7172581947780974,
+      "cv_f1_std": 0.01637511020986463,
+      "train_seconds": 0.12
+    }
+  ],
+  "best": {
+    "model": "SVM",
+    "accuracy": 0.7544444444444445,
+    "precision": 0.7543898656815123,
+    "recall": 0.7652966962066624,
+    "f1": 0.7540177514186491,
+    "cv_f1_mean": 0.7309533765465108,
+    "cv_f1_std": 0.017887512380894522,
+    "train_seconds": 17.05
+  },
+  "confusion_matrix": [
+    [
+      245,
+      3,
+      31
+    ],
+    [
+      13,
+      239,
+      34
+    ],
+    [
+      71,
+      69,
+      195
+    ]
+  ],
+  "classification_report": "              precision    recall  f1-score   support\n\n       ALERT       0.74      0.88      0.81       279\n       TIRED       0.77      0.84      0.80       286\n      DROWSY       0.75      0.58      0.66       335\n\n    accuracy                           0.75       900\n   macro avg       0.75      0.77      0.75       900\nweighted avg       0.75      0.75      0.75       900\n",
+  "trained_at": "2026-06-11 16:15:43"
+}

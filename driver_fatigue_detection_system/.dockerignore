@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Build artefacts / packaging
+*.zip
+docs/
+*.md
+!huggingface/README.md
+
+# Large / regenerable artefacts (models are retrained during the image build)
+backend/models/*.png
+huggingface/annotated_output.mp4
+
+# Git
+.git/
+.gitignore

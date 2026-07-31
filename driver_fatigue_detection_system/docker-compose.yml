@@ -1,0 +1,42 @@
+# =============================================================================
+# SENTRY — Driver Fatigue Intelligence
+# Two-service stack:
+#   • backend  : FastAPI inference API + bundled dashboard  (http://localhost:8000)
+#   • frontend : standalone nginx serving the dashboard with /api proxied to the
+#                backend                                     (http://localhost:8080)
+#
+#   docker compose up --build
+# =============================================================================
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentry-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - FATIGUE_LOG_LEVEL=INFO
+    volumes:
+      # Persist generated dataset and trained models across rebuilds.
+      - ./backend/models:/app/backend/models
+      - ./backend/dataset:/app/backend/dataset
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    image: nginx:alpine
+    container_name: sentry-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped

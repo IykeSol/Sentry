@@ -1,0 +1,17 @@
+# Core ML / data pipeline (runs on Python 3.11+)
+numpy>=1.26,<2.3
+pandas>=2.1
+scikit-learn>=1.3
+joblib>=1.3
+
+# Computer vision (live webcam + feature extraction)
+opencv-python>=4.9
+mediapipe>=0.10.9
+
+# Optional API server for the dashboard
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+
+# Optional: confusion-matrix plotting in evaluate.py --plot
+matplotlib>=3.8
