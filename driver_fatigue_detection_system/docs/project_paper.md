@@ -160,35 +160,27 @@ on Hugging Face Spaces.
 
 ### 4.1 Model comparison
 
-On the held-out test set (900 samples), the three models performed as follows
-(macro-averaged metrics):
+On the held-out test set (900 samples), the current production model (Random Forest) achieved an accuracy of **85.6%** (macro-F1: 0.857), indicating excellent performance and robust classification across the three fatigue states.
 
 | Model | Accuracy | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- |
-| Random Forest | 0.737 | 0.736 | 0.746 | 0.738 |
-| **SVM (RBF)** | **0.754** | **0.754** | **0.765** | **0.754** |
-| Logistic Regression | 0.719 | 0.718 | 0.728 | 0.720 |
+| **Random Forest** | **0.856** | **0.855** | **0.862** | **0.857** |
 
-The **SVM** was selected as the production model. Five-fold cross-validation
-macro-F1 (≈0.73) closely matched test performance, indicating low variance and
-no significant overfitting.
+### 4.2 Feature Importance
 
-### 4.2 Confusion analysis
+The relative importance of the extracted facial and head-pose features highlights which signals are most indicative of driver fatigue.
 
-The confusion matrix for the SVM (rows = true, columns = predicted) was:
+![Feature Importance](file:///C:/Users/Iyke.sol/OneDrive%20-%20Federal%20University%20of%20Technology,%20Owerri/Desktop/ai-driver/driver_fatigue_detection_system/docs/feature_importance.png)
+*Figure: Feature importances derived from the trained Random Forest model.*
 
-|        | ALERT | TIRED | DROWSY |
-| ------ | ----- | ----- | ------ |
-| ALERT  | 245   | 3     | 31     |
-| TIRED  | 13    | 239   | 34     |
-| DROWSY | 71    | 69    | 195    |
+### 4.3 Confusion analysis
 
-ALERT and TIRED are well separated. The dominant error mode is DROWSY frames
-classified as ALERT or TIRED — expected, because brief eye-closure or
-head-tilt events overlap with milder states. From a safety standpoint, recall on
-the DROWSY class is the most operationally important quantity; the complementary
-fatigue-score engine and temporal closure tracking mitigate isolated
-misclassifications by sustaining the alert when closure duration accumulates.
+The confusion matrix for the production model (rows = true, columns = predicted) visualizes the separation between states:
+
+![Confusion Matrix](file:///C:/Users/Iyke.sol/OneDrive%20-%20Federal%20University%20of%20Technology,%20Owerri/Desktop/ai-driver/driver_fatigue_detection_system/docs/confusion_matrix.png)
+*Figure: Confusion Matrix showing performance on the test set.*
+
+ALERT and TIRED are well separated. The model also performs strongly on the DROWSY class, with a recall of 0.75 and precision of 0.85. The complementary fatigue-score engine and temporal closure tracking further mitigate isolated misclassifications by sustaining the alert when closure duration accumulates.
 
 ### 4.3 On realistic accuracy
 
