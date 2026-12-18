@@ -36,6 +36,8 @@ const WEIGHTS = {
   face_direction: 0.08,
 };
 const SCORE_TIRED = 40, SCORE_DROWSY = 68;
+// Real-camera yawn detection (mouth aspect ratio, with hysteresis).
+const YAWN_ON = 0.55, YAWN_OFF = 0.40;
 const RISK_MEDIUM = 45, RISK_HIGH = 70;
 
 // Display ranges for metric bars when driven by REAL MediaPipe features
@@ -217,6 +219,8 @@ const App = {
   // real webcam ML inference (frames -> backend MediaPipe + model)
   frameCapable: false,
   realFrame: { active: false, busy: false, result: null, lastAt: 0, latency: 40 },
+  // in-browser MediaPipe (preferred: only six numbers go to the server)
+  browserFace: null,
   realAccum: { blinks: 0, yawns: 0, prevClosed: false, prevYawn: false },
   captureTimer: null,
   _capCanvas: null,
@@ -283,11 +287,10 @@ const App = {
         if (data.model_ready) {
           this.backend.available = true;
           this.frameCapable = !!data.frame_inference;
-          this.els.backendBadge.textContent = this.frameCapable
-            ? "Live webcam ML — MediaPipe + trained model"
-            : "Model-backed inference (API)";
-          this.setHealth(this.els.inferenceHealth, true,
-            this.frameCapable ? "ML Model · Live" : "ML Model · API");
+          this.els.backendBadge.textContent = "Live webcam ML — MediaPipe + trained model";
+          this.setHealth(this.els.inferenceHealth, true, "ML Model · Live");
+          // Pre-load the in-browser face tracker so Start is instant.
+          if (window.BrowserFace) window.BrowserFace.init();
           return;
         }
       }
@@ -330,11 +333,25 @@ const App = {
     this.setHealth(this.els.pipelineHealth, true, "Running");
 
     // Real webcam ML: stream frames to the backend for MediaPipe + model.
-    this.realFrame = { active: false, busy: false, result: null, lastAt: 0, latency: 40 };
+    this.realFrame = { active: false, busy: false, result: null, lastAt: 0, latency: 40,
+                       mode: null, feat: null, sentAt: 0 };
     this.realAccum = { blinks: 0, yawns: 0, prevClosed: false, prevYawn: false };
-    if (this.frameCapable && this.stream) {
+    if (this.backend.available && this.stream) {
       this.realFrame.active = true;
-      this.startFrameCapture();
+      const rf = this.realFrame;
+      const ready = window.BrowserFace ? window.BrowserFace.init() : Promise.resolve(false);
+      ready.then((ok) => {
+        if (rf !== this.realFrame || !rf.active) return;
+        if (ok) {
+          rf.mode = "browser";
+          this.browserFace = new window.BrowserFace.Extractor();
+        } else if (this.frameCapable) {
+          rf.mode = "server";
+          this.startFrameCapture();
+        } else {
+          rf.active = false;   // no face tracker available -> simulation
+        }
+      });
     }
 
     this.resizeOverlay();
@@ -347,6 +364,7 @@ const App = {
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.captureTimer) { clearInterval(this.captureTimer); this.captureTimer = null; }
     this.realFrame.active = false;
+    this.browserFace = null;
     if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; }
     this.els.video.srcObject = null;
     this.els.placeholder.style.display = "flex";
@@ -374,6 +392,7 @@ const App = {
     this.els.fpsTag.textContent = `${Math.round(this.fpsEMA)} FPS`;
 
     const rf = this.realFrame;
+    if (rf.active && rf.mode === "browser") this.browserTick(now);
     const faceLocked = rf.active && rf.result && rf.result.status &&
                        rf.result.status !== "NO_FACE" && (now - rf.lastAt) < 2500;
 
@@ -383,10 +402,10 @@ const App = {
       // ---- REAL face analysis: MediaPipe + your trained model (backend) ----
       real = true;
       const r = rf.result;
-      f = Object.assign({}, r.features);
-      f._eyeClosed = (r.features.eye_aspect_ratio < 0.20) || (r.features.eye_closure_duration > 0.5);
-      f._yawning = r.features.mouth_ratio > 0.55;
-      this.updateRealAccumulators(r.features);
+      f = Object.assign({}, rf.feat || r.features);
+      f._eyeClosed = (f.eye_aspect_ratio < 0.20) || (f.eye_closure_duration > 0.5);
+      this.updateRealAccumulators(f);
+      f._yawning = this.realAccum.prevYawn;
       f._totalBlinks = this.realAccum.blinks;
       f._totalYawns = this.realAccum.yawns;
       this.smoothScore += (r.fatigue_score - this.smoothScore) * clamp(dt * 5, 0, 1);
@@ -413,12 +432,18 @@ const App = {
       real = false;
       f = this.telemetry.tick(dt);
       const sc = scoreFeatures(f);
-      this.smoothScore += (sc.score - this.smoothScore) * clamp(dt * 4, 0, 1);
+      this.maybeQueryBackend(f, now);
+      const useModel = this.backend.available && this.backend.lastState &&
+                       now - this.backend.lastAt < 4000;
+      // When the model answered, drive the gauge from its score so the gauge,
+      // state badge and risk band always agree.
+      const target = useModel && typeof this.backend.lastScore === "number"
+        ? this.backend.lastScore : sc.score;
+      this.smoothScore += (target - this.smoothScore) * clamp(dt * 4, 0, 1);
       sScore = this.smoothScore;
       state = stateOf(sScore);
       confidence = clamp(0.72 + sc.contrib.eye_closure_duration * 0.2 + (Math.random() - 0.5) * 0.04, 0.55, 0.95);
-      this.maybeQueryBackend(f, now);
-      if (this.backend.available && this.backend.lastState && now - this.backend.lastAt < 4000) {
+      if (useModel) {
         state = this.backend.lastState;
         confidence = this.backend.lastConf;
       }
@@ -440,6 +465,43 @@ const App = {
     }
 
     this.raf = requestAnimationFrame(() => this.loop());
+  },
+
+  /* In-browser MediaPipe: extract features every video frame (accurate blink
+     timing), send the six numbers to the model a few times per second. */
+  browserTick(now) {
+    const rf = this.realFrame;
+    if (!this.browserFace) return;
+    let feat;
+    try { feat = this.browserFace.extract(this.els.video, now); } catch (_) { return; }
+    if (feat === undefined) return;          // no new video frame
+    if (feat === null) {                     // no face in view
+      rf.feat = null;
+      rf.result = { status: "NO_FACE" };
+      rf.lastAt = now;
+      return;
+    }
+    rf.feat = feat;
+    if (rf.busy || now - rf.sentAt < 300) return;
+    rf.busy = true;
+    rf.sentAt = now;
+    const payload = {};
+    for (const k of ["eye_aspect_ratio", "blink_rate", "mouth_ratio", "head_tilt",
+                     "eye_closure_duration", "face_direction"]) payload[k] = feat[k];
+    const t0 = performance.now();
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 4000);
+    fetch("/api/predict", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload), signal: ctrl.signal,
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        if (!rf.feat) return;                // face left while request was in flight
+        rf.result = d; rf.lastAt = performance.now(); rf.latency = performance.now() - t0;
+      })
+      .catch(() => {})
+      .finally(() => { clearTimeout(to); rf.busy = false; });
   },
 
   startFrameCapture() {
@@ -476,9 +538,11 @@ const App = {
     const closed = features.eye_aspect_ratio < 0.20 || features.eye_closure_duration > 0.4;
     if (closed && !a.prevClosed) a.blinks++;
     a.prevClosed = closed;
-    const yawn = features.mouth_ratio > 0.10;
-    if (yawn && !a.prevYawn) a.yawns++;
-    a.prevYawn = yawn;
+    // A yawn is a wide-open mouth (MAR >= 0.55). Talking / smiling stays well
+    // below that (~0.05-0.25). Hysteresis: it ends only once MAR < 0.40, so one
+    // long yawn is counted once.
+    if (!a.prevYawn && features.mouth_ratio >= YAWN_ON) { a.prevYawn = true; a.yawns++; }
+    else if (a.prevYawn && features.mouth_ratio < YAWN_OFF) a.prevYawn = false;
   },
 
   maybeQueryBackend(f, now) {
@@ -499,6 +563,7 @@ const App = {
       .then((d) => {
         this.backend.lastState = d.status;
         this.backend.lastConf = d.confidence;
+        this.backend.lastScore = d.fatigue_score;
         this.backend.lastAt = performance.now();
       })
       .catch(() => { this.backend.available && (this.backend.lastAt = performance.now()); })

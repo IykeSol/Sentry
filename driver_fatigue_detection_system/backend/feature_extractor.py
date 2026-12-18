@@ -115,7 +115,8 @@ class FeatureExtractor:
 
             model_path = self._ensure_task_model()
             options = vision.FaceLandmarkerOptions(
-                base_options=mp_python.BaseOptions(model_asset_path=str(model_path)),
+                # Load as bytes: avoids mmap failures on OneDrive / network folders.
+                base_options=mp_python.BaseOptions(model_asset_buffer=model_path.read_bytes()),
                 running_mode=vision.RunningMode.IMAGE,
                 num_faces=1,
                 min_face_detection_confidence=0.5,
@@ -129,9 +130,12 @@ class FeatureExtractor:
     @staticmethod
     def _ensure_task_model():
         """Download the Tasks-API face-landmark model on first use (cached)."""
-        from utils import MODELS_DIR
+        from utils import CACHE_DIR, MODELS_DIR
 
-        model_path = MODELS_DIR / "face_landmarker.task"
+        bundled = MODELS_DIR / "face_landmarker.task"
+        if bundled.exists():
+            return bundled
+        model_path = CACHE_DIR / "face_landmarker.task"
         if not model_path.exists():
             import urllib.request
 

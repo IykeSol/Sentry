@@ -24,8 +24,12 @@ BACKEND_DIR: Path = Path(__file__).resolve().parent
 PROJECT_DIR: Path = BACKEND_DIR.parent
 
 import tempfile
+
 DATASET_DIR: Path = BACKEND_DIR / "dataset"
-MODELS_DIR: Path = Path(tempfile.gettempdir()) / "ai_driver_models"
+# Trained artefacts ship with the repo in backend/models.
+MODELS_DIR: Path = BACKEND_DIR / "models"
+# Writable cache for downloads (serverless hosts have a read-only code dir).
+CACHE_DIR: Path = Path(tempfile.gettempdir()) / "ai_driver_models"
 
 DATASET_CSV: Path = DATASET_DIR / "fatigue_dataset.csv"
 
@@ -35,8 +39,11 @@ ENCODER_PATH: Path = MODELS_DIR / "label_encoder.joblib"
 METRICS_PATH: Path = MODELS_DIR / "metrics.json"
 CONF_MATRIX_PATH: Path = MODELS_DIR / "confusion_matrix.csv"
 
-for _d in (DATASET_DIR, MODELS_DIR):
-    _d.mkdir(parents=True, exist_ok=True)
+for _d in (DATASET_DIR, MODELS_DIR, CACHE_DIR):
+    try:
+        _d.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass  # read-only filesystem (e.g. Vercel); bundled files are still readable
 
 # --------------------------------------------------------------------------- #
 #  Classes & features

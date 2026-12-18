@@ -128,10 +128,10 @@ body {
       "camera   risk"
       "camera   alert"
       "analytics health"
-      "history  history"
-      "blink    stats";
+      "blink    stats"
+      "history  history";
   }
-  .card--camera { grid-area: camera; }
+  .card--camera { grid-area: camera; align-self: start; }
   .card--risk { grid-area: risk; }
   .card--alert { grid-area: alert; }
   .card--analytics { grid-area: analytics; }
@@ -147,8 +147,8 @@ body {
     grid-template-areas:
       "camera   risk      alert"
       "camera   analytics analytics"
-      "camera   health    stats"
-      "history  history   blink";
+      "blink    health    stats"
+      "history  history   history";
   }
 }
 
@@ -402,3 +402,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Blink card shares a row with taller cards: centre its content. */
+.card--blink .card__body { display: flex; flex-direction: column; justify-content: center; }

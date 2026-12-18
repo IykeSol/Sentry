@@ -19,3 +19,6 @@ backend/models/confusion_matrix.png
 
 # Packaging
 *.zip
+
+.vercel
+.env*

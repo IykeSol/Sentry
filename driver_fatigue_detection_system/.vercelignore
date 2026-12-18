@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.zip
+docs/
+huggingface/
+backend/dataset/
+backend/models/*.png
+backend/models/personal_*
+backend/models/synthetic_*
+backend/models/confusion_matrix.csv
+Dockerfile
+docker-compose.yml
+nginx.conf
+.dockerignore

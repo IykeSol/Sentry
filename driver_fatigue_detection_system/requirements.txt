@@ -1,0 +1,7 @@
+# Vercel serverless API (model inference only; face tracking runs in the browser).
+# scikit-learn is pinned to the version the bundled models were trained with.
+fastapi>=0.110
+pydantic>=2.5
+numpy>=1.26,<2.3
+scikit-learn==1.9.0
+joblib>=1.3
